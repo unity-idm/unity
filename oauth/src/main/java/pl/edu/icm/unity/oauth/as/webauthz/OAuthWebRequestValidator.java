@@ -10,6 +10,7 @@ import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -432,23 +433,19 @@ class OAuthWebRequestValidator
 						+ "seems to be private use URI, but has no mandatory dot in it: '" + scheme + "'");
 	}
 
-	private boolean allowedLoopbackURI(URI requestedURI, Set<String> allowedUris) throws OAuthValidationException
+	private boolean allowedLoopbackURI(URI requestedURI, Set<String> allowedUris)
 	{
-		String host = requestedURI.getHost();
-		String scheme = requestedURI.getScheme();
-		if (host == null || scheme == null)
+		if (!isLoopbackHttpURI(requestedURI))
 			return false;
-		if (host.equals("127.0.0.1") || host.equals("[::1]") && scheme.equals("http") || scheme.equals("https"))
-		{
-			for (String allowed : allowedUris)
-				if (verifyIfMatchingLoopbackURIs(requestedURI, allowed))
-					return true;
-		}
+		for (String allowed : allowedUris)
+			if (verifyIfMatchingLoopbackURIs(requestedURI, allowed))
+				return true;
 		return false;
 	}
 
 	/**
-	 * allowed uri must be any loopback IP-based URI, and paths must match exactly.
+	 * Allowed uri must be a loopback IP-based URI with the same host, and path and query must match exactly.
+	 * Port and http/https scheme may differ.
 	 */
 	private boolean verifyIfMatchingLoopbackURIs(URI requestedURI, String allowed)
 	{
@@ -461,20 +458,25 @@ class OAuthWebRequestValidator
 			log.warn("The configured allowed URI '" + allowed + "' can not be parsed as URI", e);
 			return false;
 		}
-		if (!allowedURI.getScheme()
-				.equals("http")
-				&& !allowedURI.getScheme()
-						.equals("https"))
-			return false;
-		if (!allowedURI.getHost()
-				.equals("127.0.0.1")
-				&& !allowedURI.getHost()
-						.equals("[::1]"))
-			return false;
-		if (!allowedURI.getPath()
-				.equals(requestedURI.getPath()))
-			return false;
-		return true;
+		return isLoopbackHttpURI(allowedURI)
+				&& allowedURI.getHost().equals(requestedURI.getHost())
+				&& Objects.equals(allowedURI.getPath(), requestedURI.getPath())
+				&& Objects.equals(allowedURI.getQuery(), requestedURI.getQuery());
+	}
+
+	private static boolean isLoopbackHttpURI(URI uri)
+	{
+		return isLoopbackHost(uri.getHost()) && isHttpScheme(uri.getScheme());
+	}
+
+	private static boolean isLoopbackHost(String host)
+	{
+		return "127.0.0.1".equals(host) || "[::1]".equals(host);
+	}
+
+	private static boolean isHttpScheme(String scheme)
+	{
+		return "http".equals(scheme) || "https".equals(scheme);
 	}
 
 	/**

@@ -25,9 +25,12 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Properties;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.assertj.core.util.Maps;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import com.nimbusds.oauth2.sdk.AuthorizationRequest;
 import com.nimbusds.oauth2.sdk.ParseException;
@@ -562,6 +565,107 @@ public class OAuthWebRequestValidatorTest
 						.equals(OIDCScopeValue.OFFLINE_ACCESS.getValue()))
 				.findAny()
 				.isEmpty()).isFalse();
+	}
+
+	@ParameterizedTest
+	@MethodSource("loopbackRedirectCases")
+	void shouldValidatePublicClientLoopbackRedirect(LoopbackRedirectCase redirectCase) throws Exception
+	{
+		OAuthASProperties oauthConfig = getConfig();
+		OAuthWebRequestValidator validator = getValidator(oauthConfig, redirectCase.registeredURI());
+		AuthorizationRequest request = new AuthorizationRequest.Builder(new ResponseType("code"),
+				new ClientID("client")).redirectionURI(new URI(redirectCase.requestedURI()))
+						.codeChallenge(new CodeVerifier("~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~"), S256)
+						.build();
+		OAuthAuthzContext context = new OAuthAuthzContext(request, oauthConfig);
+
+		Throwable error = catchThrowable(() -> validator.validate(context));
+
+		if (redirectCase.accepted())
+			assertThat(error).isNull();
+		else
+			assertThat(error).isInstanceOf(OAuthValidationException.class);
+	}
+
+	private static Stream<LoopbackRedirectCase> loopbackRedirectCases()
+	{
+		return Stream.of(
+				denied("http://127.0.0.1/some/path", "https://attacker.example/some/path"),
+				denied("http://[::1]/some/path", "https://attacker.example/some/path"),
+				denied("https://127.0.0.1/some/path", "https://attacker.example:1234/some/path"),
+				denied("http://127.0.0.1/some/path", "http://attacker.example/some/path"),
+				denied("http://127.0.0.1/some/path", "https://localhost/some/path"),
+				denied("http://127.0.0.1/some/path", "http://[::1]:1234/some/path"),
+				denied("http://[::1]/some/path", "http://127.0.0.1:1234/some/path"),
+				denied("http://127.0.0.1/some/path", "http://127.0.0.1:1234/some/path?injected=1"),
+				denied("http://127.0.0.1/some/path?a=1", "http://127.0.0.1:1234/some/path?a=2"),
+				denied("http://127.0.0.1/some/path", "ftp://127.0.0.1/some/path"),
+				denied("com.example.app:/some/path", "http://127.0.0.1:1234/some/path"),
+				accepted("http://127.0.0.1/some/path?a=1", "http://127.0.0.1:1234/some/path?a=1"),
+				accepted("https://127.0.0.1/some/path", "http://127.0.0.1:1234/some/path"),
+				accepted("http://[::1]/some/path", "https://[::1]:1234/some/path"));
+	}
+
+	private static LoopbackRedirectCase denied(String registeredURI, String requestedURI)
+	{
+		return LoopbackRedirectCase.builder()
+				.withRegisteredURI(registeredURI)
+				.withRequestedURI(requestedURI)
+				.withAccepted(false)
+				.build();
+	}
+
+	private static LoopbackRedirectCase accepted(String registeredURI, String requestedURI)
+	{
+		return LoopbackRedirectCase.builder()
+				.withRegisteredURI(registeredURI)
+				.withRequestedURI(requestedURI)
+				.withAccepted(true)
+				.build();
+	}
+
+	record LoopbackRedirectCase(String registeredURI, String requestedURI, boolean accepted)
+	{
+		static Builder builder()
+		{
+			return new Builder();
+		}
+
+		@Override
+		public String toString()
+		{
+			return (accepted ? "accept " : "deny ") + requestedURI + " for registered " + registeredURI;
+		}
+
+		static class Builder
+		{
+			private String registeredURI;
+			private String requestedURI;
+			private boolean accepted;
+
+			Builder withRegisteredURI(String registeredURI)
+			{
+				this.registeredURI = registeredURI;
+				return this;
+			}
+
+			Builder withRequestedURI(String requestedURI)
+			{
+				this.requestedURI = requestedURI;
+				return this;
+			}
+
+			Builder withAccepted(boolean accepted)
+			{
+				this.accepted = accepted;
+				return this;
+			}
+
+			LoopbackRedirectCase build()
+			{
+				return new LoopbackRedirectCase(registeredURI, requestedURI, accepted);
+			}
+		}
 	}
 
 	private static OAuthASProperties getConfig()
