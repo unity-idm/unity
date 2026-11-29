@@ -12,6 +12,7 @@ import java.util.Optional;
 
 import org.apache.logging.log4j.Logger;
 
+import io.imunity.saml.ResponseSignatureRequirement;
 import io.imunity.tanl.x509.X509Credential;
 import eu.unicore.samly2.SAMLBindings;
 import eu.unicore.samly2.assertion.AssertionParser;
@@ -88,6 +89,8 @@ public class SAMLResponseValidatorUtil
 		try
 		{
 			validator.validate(responseDocument, verifiableResponse);
+			ResponseSignatureRequirement.assertTrustedResponseOrSignedAssertions(trustChecker, verifiableResponse,
+					responseDocument.getResponse(), validator);
 		} catch (SAMLValidationException e)
 		{
 			if (alternativeCredential.isPresent())
@@ -114,6 +117,8 @@ public class SAMLResponseValidatorUtil
 		try
 		{
 			validator.validate(responseDocument, verifiableResponse);
+			ResponseSignatureRequirement.assertTrustedResponseOrSignedAssertions(trustChecker, verifiableResponse,
+					responseDocument.getResponse(), validator);
 		} catch (SAMLValidationException e)
 		{
 			throw new RemoteAuthenticationException(

@@ -118,7 +118,32 @@ public class TestECP extends AbstractTestIdpBase
 		sendResponseToSP(samlRespDoc, samlReqDoc);
 	}
 
-	private void sendResponseToSP(EnvelopeDocument samlRespDoc, EnvelopeDocument samlReqDoc) throws Exception
+	@Test
+	public void shouldRejectEcpResponseWithoutSignatures() throws Exception
+	{
+		EnvelopeDocument samlReqDoc = getSamlRequest();
+		EnvelopeDocument samlRespDoc = sendToIdP(samlReqDoc);
+		removeSignatures(samlRespDoc);
+
+		HttpPost httpPost = createSPResponsePost(samlRespDoc, samlReqDoc);
+		HttpClient httpclient = createSPClient();
+		try (ClassicHttpResponse response = httpclient.executeOpen(null, httpPost, HttpClientContext.create()))
+		{
+			assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getCode());
+		}
+	}
+
+	private static void removeSignatures(EnvelopeDocument samlRespDoc)
+	{
+		NodeList signatures = ((Element) samlRespDoc.getEnvelope().getBody().getDomNode())
+				.getElementsByTagNameNS("http://www.w3.org/2000/09/xmldsig#", "Signature");
+		assertTrue(signatures.getLength() > 0, "IdP response is expected to be signed");
+		for (int i = signatures.getLength() - 1; i >= 0; i--)
+			signatures.item(i).getParentNode().removeChild(signatures.item(i));
+	}
+
+	private HttpPost createSPResponsePost(EnvelopeDocument samlRespDoc, EnvelopeDocument samlReqDoc)
+			throws Exception
 	{
 		EnvelopeDocument envDoc2 = EnvelopeDocument.Factory.newInstance();
 		Envelope env2 = envDoc2.addNewEnvelope();
@@ -134,14 +159,24 @@ public class TestECP extends AbstractTestIdpBase
 		System.out.println("\n\nSending modified response back to SP\n\n");
 		System.out.println(envDoc2.xmlText(new XmlOptions().setSavePrettyPrint()));
 		
+		HttpPost httpPost = new HttpPost(getServerUrl() + "/ecp" + ECPEndpointFactory.SERVLET_PATH);
+		httpPost.setEntity(new StringEntity(envDoc2.xmlText(), ContentType.APPLICATION_XML));
+		return httpPost;
+	}
+
+	private HttpClient createSPClient()
+	{
 		String ecpUrl = getServerUrl() + "/ecp" + ECPEndpointFactory.SERVLET_PATH;
 		DefaultClientConfiguration clientCfg = new DefaultClientConfiguration();
 		clientCfg.setValidator(new BinaryCertChainValidator(true));
 		clientCfg.setSslEnabled(true);
-		HttpPost httpPost = new HttpPost(ecpUrl);
-		httpPost.setEntity(new StringEntity(envDoc2.xmlText(), ContentType.APPLICATION_XML));
-		
-		HttpClient httpclient = HttpUtils.createClient(ecpUrl, clientCfg);
+		return HttpUtils.createClient(ecpUrl, clientCfg);
+	}
+
+	private void sendResponseToSP(EnvelopeDocument samlRespDoc, EnvelopeDocument samlReqDoc) throws Exception
+	{
+		HttpPost httpPost = createSPResponsePost(samlRespDoc, samlReqDoc);
+		HttpClient httpclient = createSPClient();
 		try(ClassicHttpResponse response = httpclient.executeOpen(null, httpPost, HttpClientContext.create())){
 			assertEquals(HttpServletResponse.SC_OK, response.getCode());
 			assertTrue(response.getFirstHeader("Content-Type").getValue().startsWith("application/jwt"));
