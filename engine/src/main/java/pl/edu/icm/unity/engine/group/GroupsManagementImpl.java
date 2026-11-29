@@ -9,6 +9,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Component;
 
+import io.imunity.engine.group.AttributeStatementsAuthorizer;
+
 import pl.edu.icm.unity.base.attribute.Attribute;
 import pl.edu.icm.unity.base.attribute.AttributeExt;
 import pl.edu.icm.unity.base.attribute.AttributeType;
@@ -90,6 +92,7 @@ public class GroupsManagementImpl implements GroupsManagement
 	private MessageSource msg;
 	private AuditPublisher audit;
 	private InternalCapacityLimitVerificator capacityLimitVerificator;
+	private AttributeStatementsAuthorizer statementsAuthorizer;
 
 	
 	@Autowired
@@ -116,6 +119,7 @@ public class GroupsManagementImpl implements GroupsManagement
 		this.msg = msg;
 		this.audit = audit;
 		this.capacityLimitVerificator = capacityLimitVerificator;
+		this.statementsAuthorizer = new AttributeStatementsAuthorizer(authz);
 	}
 
 	@Override
@@ -125,6 +129,7 @@ public class GroupsManagementImpl implements GroupsManagement
 		authz.checkAuthorization(toAdd.getParentPath(), AuthzCapability.groupModify);
 		capacityLimitVerificator.assertInSystemLimitForSingleAdd(CapacityLimitName.GroupsCount, () -> dbGroups.getCount());
 		groupHelper.validateGroupStatements(toAdd);
+		statementsAuthorizer.checkAddedGroup(toAdd);
 		AttributeClassUtil.validateAttributeClasses(toAdd.getAttributesClasses(), acDB);
 
 		boolean groupExists = dbGroups.exists(toAdd.getParentPath());
@@ -162,6 +167,7 @@ public class GroupsManagementImpl implements GroupsManagement
 
 		for (Group groupToAdd : groupsSortedByPath)
 		{
+			statementsAuthorizer.checkAddedGroup(groupToAdd);
 			if (!dbGroups.exists(groupToAdd.getParentPath()))
 			{
 				throw new IllegalArgumentException("Parent group " + groupToAdd.getParentPath() + " does not exist");
@@ -388,6 +394,16 @@ public class GroupsManagementImpl implements GroupsManagement
 			throw new IllegalGroupValueException("Changing group name is currently "
 					+ "unsupported. Only displayed name can be changed.");
 		groupHelper.validateGroupStatements(group);
+		Group actual;
+		try
+		{
+			actual = dbGroups.get(path);
+		}
+		catch (EntityNotFoundException e)
+		{
+			throw new GroupNotFoundException(e.getMessage());
+		}
+		statementsAuthorizer.checkUpdatedGroup(actual, group);
 		AttributeClassUtil.validateAttributeClasses(group.getAttributesClasses(), acDB);
 		List<GroupMembership> gc;
 		try
@@ -406,16 +422,6 @@ public class GroupsManagementImpl implements GroupsManagement
 			AttributeClassHelper helper = acUtil.getACHelper(entity, path, group.getAttributesClasses());
 			Collection<String> attributes = getEntityInGroupAttributeNames(entity, path);
 			helper.checkAttribtues(attributes, allTypes);
-		}
-
-		Group actual;
-		try
-		{
-			actual = dbGroups.get(path);
-		}
-		catch (EntityNotFoundException e)
-		{
-			throw new GroupNotFoundException(e.getMessage());
 		}
 
 		boolean changingAccessMode = actual.isPublic() != group.isPublic();

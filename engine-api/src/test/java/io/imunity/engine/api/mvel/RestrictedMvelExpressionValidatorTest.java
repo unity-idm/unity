@@ -3,7 +3,7 @@
  * See LICENCE.txt file for licensing information.
  */
 
-package io.imunity.upman.rest;
+package io.imunity.engine.api.mvel;
 
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -24,7 +24,7 @@ class RestrictedMvelExpressionValidatorTest
 	@MethodSource("allowedExpressions")
 	void shouldAcceptSideEffectFreeExpression(ExpressionCase expressionCase)
 	{
-		assertThatCode(() -> validator.validate(expressionCase.expression(), "Condition"))
+		assertThatCode(() -> validator.validate(expressionCase.expression()))
 				.doesNotThrowAnyException();
 	}
 
@@ -32,16 +32,27 @@ class RestrictedMvelExpressionValidatorTest
 	@MethodSource("forbiddenExpressions")
 	void shouldRejectExpressionAllowingCodeExecution(ExpressionCase expressionCase)
 	{
-		assertThatThrownBy(() -> validator.validate(expressionCase.expression(), "Condition"))
-				.isInstanceOf(ProjectFormValidationException.class)
+		assertThatThrownBy(() -> validator.validate(expressionCase.expression()))
+				.isInstanceOf(RestrictedMvelExpressionException.class)
 				.hasMessageContaining(expressionCase.expectedReason());
+	}
+
+	@Test
+	void shouldCreateValidatorAllowingContextKeyNames()
+	{
+		RestrictedMvelExpressionValidator fromKeys = RestrictedMvelExpressionValidator.forContextKeys(TestKey.values());
+
+		assertThatCode(() -> fromKeys.validate("firstKey == secondKey")).doesNotThrowAnyException();
+		assertThatThrownBy(() -> fromKeys.validate("thirdKey"))
+				.isInstanceOf(RestrictedMvelExpressionException.class)
+				.hasMessageContaining("'thirdKey' is not an allowed variable");
 	}
 
 	@Test
 	void shouldAcceptMissingExpression()
 	{
-		assertThatCode(() -> validator.validate(null, "Condition")).doesNotThrowAnyException();
-		assertThatCode(() -> validator.validate("  ", "Condition")).doesNotThrowAnyException();
+		assertThatCode(() -> validator.validate(null)).doesNotThrowAnyException();
+		assertThatCode(() -> validator.validate("  ")).doesNotThrowAnyException();
 	}
 
 	private static Stream<ExpressionCase> allowedExpressions()
@@ -105,6 +116,11 @@ class RestrictedMvelExpressionValidatorTest
 				.withExpression(expression)
 				.withExpectedReason(expectedReason)
 				.build();
+	}
+
+	private enum TestKey
+	{
+		firstKey, secondKey
 	}
 
 	record ExpressionCase(String expression, String expectedReason)

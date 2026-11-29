@@ -3,18 +3,20 @@
  * See LICENCE.txt file for licensing information.
  */
 
-package io.imunity.upman.rest;
+package io.imunity.engine.api.mvel;
 
 import java.util.Locale;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
- * Accepts only a side-effect free subset of MVEL, so that project managers can not execute arbitrary code
- * through form automation. Allowed are: context variables, literals, indexing, property access,
+ * Accepts only a side-effect free subset of MVEL, so that users without full system privileges can not execute
+ * arbitrary code through MVEL expressions they configure. Allowed are: context variables, literals, indexing, property access,
  * comparison, logical and arithmetic operators and the contains operator. Method calls, class references,
  * object creation, assignments and statements are rejected.
  */
-class RestrictedMvelExpressionValidator
+public class RestrictedMvelExpressionValidator
 {
 	private static final Set<String> KEYWORDS = Set.of("true", "false", "null", "nil", "empty", "contains");
 	private static final Set<String> FORBIDDEN_PROPERTIES = Set.of("wait", "notify", "notifyall");
@@ -24,16 +26,23 @@ class RestrictedMvelExpressionValidator
 
 	private final Set<String> allowedVariables;
 
-	RestrictedMvelExpressionValidator(Set<String> allowedVariables)
+	public RestrictedMvelExpressionValidator(Set<String> allowedVariables)
 	{
 		this.allowedVariables = Set.copyOf(allowedVariables);
 	}
 
-	void validate(String expression, String usage)
+	public static RestrictedMvelExpressionValidator forContextKeys(Enum<?>[] contextKeys)
+	{
+		return new RestrictedMvelExpressionValidator(Stream.of(contextKeys)
+				.map(Enum::name)
+				.collect(Collectors.toSet()));
+	}
+
+	public void validate(String expression) throws RestrictedMvelExpressionException
 	{
 		if (expression == null || expression.isBlank())
 			return;
-		new ExpressionScanner(expression, usage).scan();
+		new ExpressionScanner(expression).scan();
 	}
 
 	private enum TokenKind
@@ -44,14 +53,12 @@ class RestrictedMvelExpressionValidator
 	private class ExpressionScanner
 	{
 		private final String expression;
-		private final String usage;
 		private int position;
 		private TokenKind previous = TokenKind.NONE;
 
-		ExpressionScanner(String expression, String usage)
+		ExpressionScanner(String expression)
 		{
 			this.expression = expression;
-			this.usage = usage;
 		}
 
 		void scan()
@@ -183,10 +190,9 @@ class RestrictedMvelExpressionValidator
 				position++;
 		}
 
-		private ProjectFormValidationException reject(String reason)
+		private RestrictedMvelExpressionException reject(String reason)
 		{
-			return new ProjectFormValidationException(
-					usage + " '" + expression + "' is not allowed in project forms: " + reason);
+			return new RestrictedMvelExpressionException(reason);
 		}
 	}
 

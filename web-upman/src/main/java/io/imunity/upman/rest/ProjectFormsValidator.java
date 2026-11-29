@@ -2,13 +2,14 @@ package io.imunity.upman.rest;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
+
+import io.imunity.engine.api.mvel.RestrictedMvelExpressionException;
+import io.imunity.engine.api.mvel.RestrictedMvelExpressionValidator;
 
 import pl.edu.icm.unity.base.exceptions.EngineException;
 import pl.edu.icm.unity.base.group.Group;
@@ -35,9 +36,9 @@ import pl.edu.icm.unity.engine.api.translation.form.RegistrationTranslationActio
 class ProjectFormsValidator
 {
 	private static final RestrictedMvelExpressionValidator FORM_AUTOMATION_EXPRESSION_VALIDATOR =
-			new RestrictedMvelExpressionValidator(namesOf(RegistrationMVELContextKey.values()));
+			RestrictedMvelExpressionValidator.forContextKeys(RegistrationMVELContextKey.values());
 	private static final RestrictedMvelExpressionValidator ENQUIRY_TARGET_CONDITION_VALIDATOR =
-			new RestrictedMvelExpressionValidator(namesOf(EntityMVELContextKey.values()));
+			RestrictedMvelExpressionValidator.forContextKeys(EntityMVELContextKey.values());
 
 	private final RegistrationActionsRegistry registrationActionsRegistry;
 	private final GroupsManagement groupMan;
@@ -62,7 +63,8 @@ class ProjectFormsValidator
 			throws ProjectFormValidationException, ActionValidationException, EngineException
 	{
 		assertCommonPartOfFormIsRestrictedToProjectGroup(enquiryForm, projectPath);
-		ENQUIRY_TARGET_CONDITION_VALIDATOR.validate(enquiryForm.getTargetCondition(), "Enquiry target condition");
+		assertRestrictedExpression(ENQUIRY_TARGET_CONDITION_VALIDATOR, enquiryForm.getTargetCondition(),
+				"Enquiry target condition");
 	}
 
 	private void assertCommonPartOfFormIsRestrictedToProjectGroup(BaseForm form, String projectPath)
@@ -79,7 +81,8 @@ class ProjectFormsValidator
 	{
 		for (TranslationRule rule : translationProfile.getRules())
 		{
-			FORM_AUTOMATION_EXPRESSION_VALIDATOR.validate(rule.getCondition(), "Form automation rule condition");
+			assertRestrictedExpression(FORM_AUTOMATION_EXPRESSION_VALIDATOR, rule.getCondition(),
+					"Form automation rule condition");
 			validateAction(rule.getAction(), projectPath);
 		}
 	}
@@ -104,16 +107,22 @@ class ProjectFormsValidator
 		for (int i = 0; i < checkedParameters; i++)
 		{
 			if (definitions[i].getType() == ActionParameterDefinition.Type.EXPRESSION)
-				FORM_AUTOMATION_EXPRESSION_VALIDATOR.validate(parameters[i],
+				assertRestrictedExpression(FORM_AUTOMATION_EXPRESSION_VALIDATOR, parameters[i],
 						"Expression of form automation action " + action.getName());
 		}
 	}
 
-	private static Set<String> namesOf(Enum<?>[] contextKeys)
+	private static void assertRestrictedExpression(RestrictedMvelExpressionValidator validator, String expression,
+			String usage)
 	{
-		return Stream.of(contextKeys)
-				.map(Enum::name)
-				.collect(Collectors.toSet());
+		try
+		{
+			validator.validate(expression);
+		} catch (RestrictedMvelExpressionException e)
+		{
+			throw new ProjectFormValidationException(
+					usage + " '" + expression + "' is not allowed in project forms: " + e.getMessage());
+		}
 	}
 
 	private void assertAttributes(List<AttributeRegistrationParam> attributeParams, String projectPath)
