@@ -242,6 +242,7 @@ public class MetaToIDPConfigConverter
 			builder.withCertificates(certificates.stream().map(this::getCertificate).collect(Collectors.toSet()));
 			builder.withName(names);
 			builder.withLogoUri(logos);
+			builder.withFromMetadata(true);
 		}
 		return builder.build();
 	}

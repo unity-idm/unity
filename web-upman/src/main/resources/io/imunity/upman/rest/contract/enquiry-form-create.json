@@ -45,7 +45,7 @@
     "showCancel": true,
     "columnWidth": 50.0,
     "columnWidthUnit": "em",
-    "logoURL": "logoUrl"
+    "logoURL": "https://example.com/logo.png"
   },
   "PageTitle": {
     "DefaultValue": "pageTitle",

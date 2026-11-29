@@ -9,29 +9,27 @@ import io.imunity.idp.*;
 import io.imunity.idp.IdPClientData.AccessStatus;
 import io.imunity.idp.LastIdPClinetAccessAttributeManagement.LastIdPClientAccessKey;
 import io.imunity.vaadin.endpoint.common.consent_utils.URIPresentationHelper;
-import org.apache.logging.log4j.Logger;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.stereotype.Component;
 import pl.edu.icm.unity.base.entity.EntityParam;
 import pl.edu.icm.unity.base.exceptions.EngineException;
 import pl.edu.icm.unity.base.i18n.I18nString;
 import pl.edu.icm.unity.base.json.JsonUtil;
 import pl.edu.icm.unity.base.message.MessageSource;
-import pl.edu.icm.unity.base.utils.Log;
 import pl.edu.icm.unity.engine.api.EndpointManagement;
 import pl.edu.icm.unity.engine.api.PreferencesManagement;
 import pl.edu.icm.unity.engine.api.authn.AuthorizationException;
 import pl.edu.icm.unity.engine.api.authn.InvocationContext;
 import pl.edu.icm.unity.engine.api.authn.LoginSession;
+import pl.edu.icm.unity.engine.api.config.UnityServerConfiguration;
 import pl.edu.icm.unity.engine.api.endpoint.EndpointInstance;
-import pl.edu.icm.unity.engine.api.files.URIAccessException;
 import pl.edu.icm.unity.engine.api.files.URIAccessService;
 import pl.edu.icm.unity.saml.idp.preferences.SamlPreferences;
-import pl.edu.icm.unity.saml.idp.processor.AuthnResponseProcessor;
 import pl.edu.icm.unity.saml.idp.web.SamlAuthVaadinEndpoint;
 import pl.edu.icm.unity.saml.idp.web.SamlIdPWebEndpointFactory;
 
-import java.net.URI;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -42,23 +40,23 @@ import java.util.stream.Collectors;
 @Component
 class SAMLTrustedApplicationManagement implements TrustedIdPClientsManagement
 {
-	private static final Logger log = Log.getLogger(Log.U_SERVER_SAML, AuthnResponseProcessor.class);
-	
 	private final PreferencesManagement preferencesManagement;
 	private final EndpointManagement endpointManagement;
 	private final MessageSource msg;
-	private final URIAccessService uriAccessService;
 	private final LastIdPClinetAccessAttributeManagement lastAccessAttributeManagement;
+	private final TrustedSPLogoReader logoReader;
 
 	SAMLTrustedApplicationManagement(@Qualifier("insecure") PreferencesManagement preferencesManagement,
 			@Qualifier("insecure") EndpointManagement endpointManagement, MessageSource msg,
-			URIAccessService uriAccessService, LastIdPClinetAccessAttributeManagement lastAccessAttributeManagement)
+			URIAccessService uriAccessService, LastIdPClinetAccessAttributeManagement lastAccessAttributeManagement,
+			UnityServerConfiguration serverConfig, Environment environment)
 	{
 		this.preferencesManagement = preferencesManagement;
 		this.endpointManagement = endpointManagement;
 		this.msg = msg;
-		this.uriAccessService = uriAccessService;
 		this.lastAccessAttributeManagement = lastAccessAttributeManagement;
+		this.logoReader = new TrustedSPLogoReader(uriAccessService, serverConfig,
+				!environment.acceptsProfiles(Profiles.of(UnityServerConfiguration.PROFILE_TEST)));
 	}
 
 	@Override
@@ -140,7 +138,7 @@ class SAMLTrustedApplicationManagement implements TrustedIdPClientsManagement
 		{
 			SamlAuthVaadinEndpoint samlEndpoint = (SamlAuthVaadinEndpoint) endpoint;
 			SAMLServiceConfiguration config = new SAMLServiceConfiguration(samlEndpoint.getSpsConfiguration(), msg,
-					uriAccessService);
+					logoReader);
 			ret.add(config);
 		}
 
@@ -169,13 +167,13 @@ class SAMLTrustedApplicationManagement implements TrustedIdPClientsManagement
 		public final List<SAMLIndividualTrustedSPConfiguration> individualTrustedSPs;
 
 		public SAMLServiceConfiguration(TrustedServiceProviders trustedServiceProviders, MessageSource msg,
-		                                URIAccessService uriAccessService)
+		                                TrustedSPLogoReader logoReader)
 		{
 			individualTrustedSPs = new ArrayList<>();
 			trustedServiceProviders.getSPConfigs().forEach(configuration ->
 			{
 				SAMLIndividualTrustedSPConfiguration idp = new SAMLIndividualTrustedSPConfiguration(msg,
-						uriAccessService, configuration);
+						logoReader, configuration);
 				individualTrustedSPs.add(idp);
 			});
 		}
@@ -188,7 +186,7 @@ class SAMLTrustedApplicationManagement implements TrustedIdPClientsManagement
 		public final byte[] logo;
 		public final ArrayList<String> authorizedRedirectsUri;
 
-		SAMLIndividualTrustedSPConfiguration(MessageSource msg, URIAccessService imageAccessService,
+		SAMLIndividualTrustedSPConfiguration(MessageSource msg, TrustedSPLogoReader logoReader,
 		                                     TrustedServiceProvider configuration)
 		{
 			if (configuration.entityId.id != null)
@@ -206,7 +204,7 @@ class SAMLTrustedApplicationManagement implements TrustedIdPClientsManagement
 			if (configuration.logoUri != null)
 			{
 				String logoUri = configuration.logoUri.getDefaultLocaleValue(msg);
-				logo = readLogo(imageAccessService, logoUri);
+				logo = logoReader.read(configuration, logoUri);
 			} else
 			{
 				logo = null;
@@ -218,19 +216,6 @@ class SAMLTrustedApplicationManagement implements TrustedIdPClientsManagement
 				authorizedRedirectsUri.add(configuration.returnUrl);
 			}
 			authorizedRedirectsUri.addAll(configuration.returnUrls);
-
-		}
-		
-		private byte[] readLogo(URIAccessService imageAccessService, String logoUri)
-		{
-			try
-			{
-				return imageAccessService.readURI(URI.create(logoUri)).getContents();
-			} catch (URIAccessException e)
-			{
-				log.trace("Can not read logo URI", e);
-				return null;
-			}
 		}
 	}
 }

@@ -19,12 +19,14 @@ import pl.edu.icm.unity.base.registration.BaseFormNotifications;
 import pl.edu.icm.unity.base.registration.EnquiryForm;
 import pl.edu.icm.unity.base.registration.GroupRegistrationParam;
 import pl.edu.icm.unity.base.registration.RegistrationForm;
+import pl.edu.icm.unity.base.registration.layout.FormLayoutSettings;
 import pl.edu.icm.unity.base.translation.ActionParameterDefinition;
 import pl.edu.icm.unity.base.translation.TranslationAction;
 import pl.edu.icm.unity.base.translation.TranslationProfile;
 import pl.edu.icm.unity.base.translation.TranslationRule;
 import pl.edu.icm.unity.engine.api.GroupsManagement;
 import pl.edu.icm.unity.engine.api.bulkops.EntityMVELContextKey;
+import pl.edu.icm.unity.engine.api.files.URIHelper;
 import pl.edu.icm.unity.engine.api.registration.GroupPatternMatcher;
 import pl.edu.icm.unity.engine.api.translation.ActionValidationException;
 import pl.edu.icm.unity.engine.api.translation.form.GroupRestrictedFormValidationContext;
@@ -74,6 +76,18 @@ class ProjectFormsValidator
 		assertGroups(form.getGroupParams(), projectPath);
 		assertAttributes(form.getAttributeParams(), projectPath);
 		assertFormAutomation(form.getTranslationProfile(), projectPath);
+		assertLogoURL(form.getLayoutSettings());
+	}
+
+	private static void assertLogoURL(FormLayoutSettings layoutSettings)
+	{
+		String logoURL = layoutSettings == null ? null : layoutSettings.getLogoURL();
+		if (logoURL == null || logoURL.isBlank())
+			return;
+		if (!URIHelper.isWebReady(logoURL.trim()))
+			throw new ProjectFormValidationException(
+					"Form logo URL '" + logoURL + "' is not allowed in project forms: only http, https and data "
+							+ "URIs are supported");
 	}
 
 	private void assertFormAutomation(TranslationProfile translationProfile, String projectPath)

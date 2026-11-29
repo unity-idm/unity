@@ -39,7 +39,7 @@ class LogoExposingService
 	{
 		if (configuration.logoURI == null)
 			return null;
-		return (configuration.federationId == null || configuration.logoURI.startsWith("file:")) ?
+		return configuration.federationId == null ?
 			getDirectlyDefinedImage(configuration) :
 			getPrefetchedFederationLogo(configuration, configKey);
 	}

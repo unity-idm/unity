@@ -22,6 +22,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.core.env.Environment;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 
@@ -42,6 +43,7 @@ import pl.edu.icm.unity.engine.api.PKIManagement;
 import pl.edu.icm.unity.engine.api.PreferencesManagement;
 import pl.edu.icm.unity.engine.api.authn.InvocationContext;
 import pl.edu.icm.unity.engine.api.authn.LoginSession;
+import pl.edu.icm.unity.engine.api.config.UnityServerConfiguration;
 import pl.edu.icm.unity.engine.api.files.URIAccessService;
 import pl.edu.icm.unity.saml.idp.preferences.SamlPreferences;
 import pl.edu.icm.unity.saml.idp.preferences.SamlPreferences.SPSettings;
@@ -69,7 +71,8 @@ public class SAMLTrustedApplicationManagementTest
 	{
 
 		SAMLTrustedApplicationManagement appMan = new SAMLTrustedApplicationManagement(preferencesManagement,
-				endpointManagement, msg, uriAccessService, lastAccessAttributeManagement);
+				endpointManagement, msg, uriAccessService, lastAccessAttributeManagement,
+				mock(UnityServerConfiguration.class), mock(Environment.class));
 		setupInvocationContext();
 
 		Instant grantTime = setupPreferences();
@@ -90,7 +93,8 @@ public class SAMLTrustedApplicationManagementTest
 	public void shouldClearPreferencesWhenRevokeAccess() throws JsonProcessingException, EngineException
 	{
 		SAMLTrustedApplicationManagement appMan = new SAMLTrustedApplicationManagement(preferencesManagement,
-				endpointManagement, msg, uriAccessService, lastAccessAttributeManagement);
+				endpointManagement, msg, uriAccessService, lastAccessAttributeManagement,
+				mock(UnityServerConfiguration.class), mock(Environment.class));
 		setupInvocationContext();
 		setupPreferences();
 		appMan.revokeAccess(new ApplicationId("clientEntityId"));
@@ -107,7 +111,8 @@ public class SAMLTrustedApplicationManagementTest
 	public void shouldClearPreferencesWhenUnblockAccess() throws JsonProcessingException, EngineException
 	{
 		SAMLTrustedApplicationManagement appMan = new SAMLTrustedApplicationManagement(preferencesManagement,
-				endpointManagement, msg, uriAccessService, lastAccessAttributeManagement);
+				endpointManagement, msg, uriAccessService, lastAccessAttributeManagement,
+				mock(UnityServerConfiguration.class), mock(Environment.class));
 		setupInvocationContext();
 		setupPreferences();
 		appMan.unblockAccess(new ApplicationId("clientEntityId"));

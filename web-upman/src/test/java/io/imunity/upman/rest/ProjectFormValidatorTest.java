@@ -1,6 +1,7 @@
 package io.imunity.upman.rest;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -13,6 +14,8 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -24,6 +27,7 @@ import pl.edu.icm.unity.base.registration.EnquiryForm;
 import pl.edu.icm.unity.base.registration.EnquiryFormBuilder;
 import pl.edu.icm.unity.base.registration.RegistrationForm;
 import pl.edu.icm.unity.base.registration.RegistrationFormBuilder;
+import pl.edu.icm.unity.base.registration.layout.FormLayoutSettings;
 import pl.edu.icm.unity.base.translation.ProfileMode;
 import pl.edu.icm.unity.base.translation.ProfileType;
 import pl.edu.icm.unity.base.translation.TranslationAction;
@@ -298,6 +302,39 @@ public class ProjectFormValidatorTest
 				.isInstanceOf(ProjectFormValidationException.class)
 				.hasMessageContaining("Enquiry target condition");
 		assertThat(marker).doesNotExist();
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "file:../../../etc/passwd", "file:/etc/passwd", "../conf/unityServer.conf",
+			"unity.internal:logo" })
+	public void shouldRejectFormLogoPointingToLocalResource(String logoURL)
+	{
+		EnquiryForm enquiryForm = enquiryFormWithLogo(logoURL);
+
+		assertThatThrownBy(() -> validator.assertEnquiryFormIsRestrictedToProjectGroup(enquiryForm, "/projects/A"))
+				.isInstanceOf(ProjectFormValidationException.class)
+				.hasMessageContaining("Form logo URL");
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "https://example.com/logo.png", "http://example.com/logo.png",
+			"data:image/png;base64,iVBORw0KGgo=", " " })
+	public void shouldAcceptFormLogoUsingWebURI(String logoURL)
+	{
+		EnquiryForm enquiryForm = enquiryFormWithLogo(logoURL);
+
+		assertThatCode(() -> validator.assertEnquiryFormIsRestrictedToProjectGroup(enquiryForm, "/projects/A"))
+				.doesNotThrowAnyException();
+	}
+
+	private static EnquiryForm enquiryFormWithLogo(String logoURL)
+	{
+		EnquiryForm enquiryForm = new EnquiryFormBuilder().withName("enquiry")
+				.withType(EnquiryForm.EnquiryType.STICKY)
+				.withTargetGroups(new String[] { "/projects/A" })
+				.build();
+		enquiryForm.setLayoutSettings(FormLayoutSettings.builder().withLogo(logoURL).build());
+		return enquiryForm;
 	}
 
 	@Test

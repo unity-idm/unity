@@ -42,6 +42,7 @@ import java.util.Date;
 public class URIAccessServiceImpl implements URIAccessService
 {
 	private static final Logger log = Log.getLogger(Log.U_SERVER_CORE, URIAccessServiceImpl.class);
+	private static final String CLASSPATH_IMAGES_ROOT = "assets";
 	
 	private final FileDAO fileDao;
 	private final boolean restrictFileSystemAccess;
@@ -281,7 +282,20 @@ public class URIAccessServiceImpl implements URIAccessService
 
 	private FileData readImageFileFromClassPath(String path) throws IOException
 	{
-		Resource r = new ClassPathResource(Paths.get(path).toString());
-		return new FileData(new File(path).getName(), IOUtils.toByteArray(r.getInputStream()), new Date());
+		String resourcePath = toClassPathImageResource(path);
+		Resource r = new ClassPathResource(resourcePath);
+		return new FileData(new File(resourcePath).getName(), IOUtils.toByteArray(r.getInputStream()), new Date());
+	}
+
+	static String toClassPathImageResource(String path) throws IOException
+	{
+		if (path == null || path.isEmpty())
+			throw new IOException("Empty classpath image path");
+		Path requested = Paths.get(path);
+		Path normalized = requested.normalize();
+		if (requested.isAbsolute() || !normalized.startsWith(CLASSPATH_IMAGES_ROOT)
+				|| normalized.getNameCount() < 2)
+			throw new IOException("Classpath image path " + path + " is outside of " + CLASSPATH_IMAGES_ROOT);
+		return normalized.toString().replace(File.separatorChar, '/');
 	}
 }

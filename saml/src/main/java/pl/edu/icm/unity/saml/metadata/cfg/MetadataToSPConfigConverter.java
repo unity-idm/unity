@@ -545,6 +545,8 @@ class MetadataToSPConfigConverter
 				return ret;
 			for (LogoType logo : logos)
 			{
+				if (!MetaToConfigConverterHelper.isAcceptedMetadataLogo(logo))
+					continue;
 				String key = logo.getLang() == null ? "" : logo.getLang();
 				LogoType e = ret.get(key);
 				if (e == null)

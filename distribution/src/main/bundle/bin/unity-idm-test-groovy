@@ -8,7 +8,8 @@ BASE_DIR=`dirname "$BASE_DIR"`
 
 . "${BASE_DIR}"/conf/startup.properties
 
-CP=.$(find -L "$LIB" -type d -exec printf ":{}/*" \;) 
+CP=$(find -L "$LIB" -type d -exec printf ":{}/*" \;)
+CP="${CP#:}"
 
 export CLASSPATH=$CP
 

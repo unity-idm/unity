@@ -16,6 +16,7 @@ import org.w3c.dom.NodeList;
 import pl.edu.icm.unity.base.i18n.I18nString;
 import pl.edu.icm.unity.base.message.MessageSource;
 import pl.edu.icm.unity.base.utils.Log;
+import pl.edu.icm.unity.engine.api.files.URIHelper;
 import xmlbeans.org.oasis.saml2.metadata.*;
 import xmlbeans.org.oasis.saml2.metadata.extui.LogoType;
 import xmlbeans.org.oasis.saml2.metadata.extui.UIInfoDocument;
@@ -123,6 +124,19 @@ public class MetaToConfigConverterHelper
 		return ret;
 	}
 	
+	/**
+	 * Logos published in remote metadata are accepted only when they can be safely handed to a browser or to the
+	 * remote logo cache: http(s) and data URIs. Local resource URIs (e.g. file:) are ignored.
+	 */
+	static boolean isAcceptedMetadataLogo(LogoType logo)
+	{
+		String uri = logo.getStringValue();
+		if (uri != null && URIHelper.isWebReady(uri.trim()))
+			return true;
+		log.debug("Ignoring metadata logo with unsupported URI: {}", uri);
+		return false;
+	}
+
 	public static Map<String, LogoType> getLocalizedLogos(UIInfoType uiInfo)
 	{
 		Map<String, LogoType> ret = new HashMap<>();
@@ -133,6 +147,8 @@ public class MetaToConfigConverterHelper
 				return ret;
 			for (LogoType logo : logos)
 			{
+				if (!isAcceptedMetadataLogo(logo))
+					continue;
 				String key = logo.getLang() == null ? DEFAULT_LANG_KEY : logo.getLang();
 				LogoType e = ret.get(key);
 				if (e == null)

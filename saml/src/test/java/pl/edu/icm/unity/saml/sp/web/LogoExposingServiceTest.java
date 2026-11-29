@@ -23,6 +23,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.when;
 
 class LogoExposingServiceTest
@@ -95,6 +97,22 @@ class LogoExposingServiceTest
 		assertThat(result).isNotNull();
 		assertThat(result.getClassNames()).contains("u-logo-image");
 		assertThat(result.getElement().getAttribute("src")).endsWith("/logo.bin");
+	}
+
+	@Test
+	void shouldNotReadFileUriDirectlyForFederationIdP()
+	{
+		CachedLogoFileLoader external = mock(CachedLogoFileLoader.class);
+		VaadinLogoImageLoader vaadinLoader = mock(VaadinLogoImageLoader.class);
+		LogoExposingService service = new LogoExposingService(external, vaadinLoader);
+		when(external.getFile(eq(AsyncExternalLogoFileDownloader.CACHE_GROUP), eq("fed"), any(TrustedIdPKey.class),
+				any(Locale.class))).thenReturn(Optional.empty());
+
+		IdPVisalSettings cfg = new IdPVisalSettings("file:../../../etc/passwd", Set.of(), "name", "fed");
+		Image result = service.getAsResource(cfg, new TrustedIdPKey("k"));
+
+		assertThat(result).isNull();
+		verify(vaadinLoader, never()).loadImageFromUri(any());
 	}
 
 	@Test

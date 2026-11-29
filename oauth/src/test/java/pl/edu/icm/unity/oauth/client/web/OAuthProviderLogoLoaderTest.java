@@ -65,16 +65,17 @@ class OAuthProviderLogoLoaderTest
 	}
 
 	@Test
-	void shouldFetchDirectlyForFileUriEvenWhenFederationProvider()
+	void shouldNotReadFileUriDirectlyForFederationProvider()
 	{
-		OAuthProviderConfiguration provider = buildProvider("file:/tmp/logo.png", "https://anchor.example.com");
-		LocalOrRemoteResource expected = new LocalOrRemoteResource("file:/tmp/logo.png", "");
-		when(vaadinLogoImageLoader.loadImageFromUri("file:/tmp/logo.png")).thenReturn(Optional.of(expected));
+		OAuthProviderConfiguration provider = buildProvider("file:../../../etc/passwd", "https://anchor.example.com");
+		when(cachedLogoFileLoader.getFile(eq(OAuthFederationLogoDownloader.CACHE_GROUP),
+				eq("https://anchor.example.com"), eq(provider.key()), any(Locale.class)))
+				.thenReturn(Optional.empty());
 
 		Optional<Image> result = tested.loadLogo(provider, msg);
 
-		assertThat(result).containsSame(expected);
-		verify(cachedLogoFileLoader, never()).getFile(any(), any(), any(), any());
+		assertThat(result).isEmpty();
+		verify(vaadinLogoImageLoader, never()).loadImageFromUri(any());
 	}
 
 	@Test

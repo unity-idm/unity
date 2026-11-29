@@ -31,12 +31,14 @@ public class TrustedServiceProvider
 	public final Set<String> certificateNames;
 	public final X509Certificate certificate;
 	public final Set<X509Certificate> certificates;
+	public final boolean fromMetadata;
 
 	private TrustedServiceProvider(String allowedKey, SamlEntityId entityId, boolean encrypt, String returnUrl,
 	                       Set<String> returnUrls, String soapLogoutUrl, String redirectLogoutUrl,
 	                       String postLogoutUrl, String redirectLogoutRetUrl, String postLogoutRetUrl,
 	                       I18nString name, I18nString logoUri, X509Certificate certificate,
-	                       Set<X509Certificate> certificates, String certificateName, Set<String> certificateNames)
+	                       Set<X509Certificate> certificates, String certificateName, Set<String> certificateNames,
+	                       boolean fromMetadata)
 	{
 		this.allowedKey = allowedKey;
 		this.entityId = entityId;
@@ -54,6 +56,7 @@ public class TrustedServiceProvider
 		this.certificates = Set.copyOf(certificates);
 		this.certificateName = certificateName;
 		this.certificateNames = Set.copyOf(certificateNames);
+		this.fromMetadata = fromMetadata;
 	}
 
 	public List<SAMLEndpointDefinition> getLogoutEndpoints()
@@ -104,6 +107,7 @@ public class TrustedServiceProvider
 		if (o == null || getClass() != o.getClass()) return false;
 		TrustedServiceProvider that = (TrustedServiceProvider) o;
 		return encrypt == that.encrypt &&
+				fromMetadata == that.fromMetadata &&
 				Objects.equals(entityId, that.entityId) &&
 				Objects.equals(returnUrl, that.returnUrl) &&
 				Objects.equals(returnUrls, that.returnUrls) &&
@@ -125,7 +129,7 @@ public class TrustedServiceProvider
 	{
 		return Objects.hash(entityId, encrypt, returnUrl, returnUrls, soapLogoutUrl, redirectLogoutUrl,
 				postLogoutUrl, redirectLogoutRetUrl, postLogoutRetUrl, name, logoUri, certificate, certificates,
-				certificateName, certificateNames);
+				certificateName, certificateNames, fromMetadata);
 	}
 
 	@Override
@@ -145,6 +149,7 @@ public class TrustedServiceProvider
 				", logoUri='" + logoUri + '\'' +
 				", certificateName='" + certificateName + '\'' +
 				", certificatesNames=" + certificateNames +
+				", fromMetadata=" + fromMetadata +
 				'}';
 	}
 
@@ -172,7 +177,8 @@ public class TrustedServiceProvider
 				.withCertificate(certificate)
 				.withCertificates(certificates)
 				.withCertificateName(certificateName)
-				.withCertificateNames(certificateNames);
+				.withCertificateNames(certificateNames)
+				.withFromMetadata(fromMetadata);
 	}
 
 	public static final class TrustedServiceProviderConfigurationBuilder
@@ -193,6 +199,7 @@ public class TrustedServiceProvider
 		public Set<String> certificateNames = Set.of();
 		public X509Certificate certificate;
 		public Set<X509Certificate> certificates = Set.of();
+		public boolean fromMetadata;
 
 		private TrustedServiceProviderConfigurationBuilder()
 		{
@@ -300,11 +307,17 @@ public class TrustedServiceProvider
 			return this;
 		}
 
+		public TrustedServiceProviderConfigurationBuilder withFromMetadata(boolean fromMetadata)
+		{
+			this.fromMetadata = fromMetadata;
+			return this;
+		}
+
 		public TrustedServiceProvider build()
 		{
 			return new TrustedServiceProvider(allowedKey, entityId.build(), encrypt, returnUrl, returnUrls,
 					soapLogoutUrl, redirectLogoutUrl, postLogoutUrl, redirectLogoutRetUrl, postLogoutRetUrl, name, logoUri,
-					certificate, certificates, certificateName, certificateNames);
+					certificate, certificates, certificateName, certificateNames, fromMetadata);
 		}
 	}
 }

@@ -2,7 +2,8 @@
 
 . /etc/unity-idm/startup.properties
 
-CP=.$(find -L "$LIB" -type d -exec printf ":{}/*" \;)
+CP=$(find -L "$LIB" -type d -exec printf ":{}/*" \;)
+CP="${CP#:}"
 
 export CLASSPATH=$CP
 
