@@ -121,6 +121,7 @@ public class ClientCredentialsProcessor
 			Map<String, AttributeExt> clientAttributes)
 	{
 		Set<String> requestedAttributes = new HashSet<>();
+		internalToken.setEffectiveScope(List.of());
 		if (scope != null && !scope.isEmpty())
 		{
 			List<RequestedOAuthScope> validRequestedScopes = requestValidator.getValidRequestedScopes(clientAttributes,

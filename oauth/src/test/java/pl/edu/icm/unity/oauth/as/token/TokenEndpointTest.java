@@ -219,6 +219,28 @@ public class TokenEndpointTest extends TokenTestBase
 	}
 
 	@Test
+	public void shouldReturnAccessTokenAfterClientCredentialsFlowWithoutScope() throws Exception
+	{
+		ClientAuthentication ca = new ClientSecretBasic(new ClientID("client1"),
+				new Secret("clientPass"));
+		TokenRequest request = new TokenRequest(
+				new URI(getOauthUrl("/oauth/token")), ca,
+				new ClientCredentialsGrant(), null);
+		HTTPRequest bare = request.toHTTPRequest();
+		HTTPRequest wrapped = new HttpRequestConfigurer().secureRequest(bare, pkiMan.getValidator("MAIN"),
+				ServerHostnameCheckingMode.NONE);
+
+		HTTPResponse resp = wrapped.send();
+
+		assertThat(resp.getStatusCode()).as(resp.getContent()).isEqualTo(200);
+		AccessTokenResponse parsedResp = AccessTokenResponse.parse(resp);
+		BearerAccessToken bearerToken = (BearerAccessToken) parsedResp.getTokens().getAccessToken();
+		assertThat(bearerToken.getValue()).isNotBlank();
+		assertThat(bearerToken.getScope() == null || bearerToken.getScope().isEmpty()).isTrue();
+		assertThat(bearerToken.getType()).isEqualTo(AccessTokenType.BEARER);
+	}
+
+	@Test
 	public void shouldReturnFullyFilledJWTAccessTokenAfterClientCredentialsFlow() throws Exception
 	{
 		ClientAuthentication ca = new ClientSecretBasic(new ClientID("client1"),
