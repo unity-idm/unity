@@ -4,6 +4,8 @@
  */
 package io.imunity.console.views.maintenance.audit_log;
 
+import com.google.common.html.HtmlEscapers;
+
 import pl.edu.icm.unity.base.group.GroupMembership;
 import pl.edu.icm.unity.base.message.MessageSource;
 
@@ -12,7 +14,7 @@ public class MembershipFormatter
 	public static String toString(MessageSource msg, GroupMembership membership)
 	{
 		StringBuilder sb = new StringBuilder();
-		sb.append(msg.getMessage("MembershipFormatter.groupCore", membership.getGroup()));
+		sb.append(msg.getMessage("MembershipFormatter.groupCore", escaped(membership.getGroup())));
 		sb.append(getRemoteInfoString(msg, membership));
 		if (membership.getCreationTs() != null)
 		{
@@ -29,14 +31,19 @@ public class MembershipFormatter
 		if (membership.getRemoteIdp() != null)
 		{
 			rep.append(" ");
-			rep.append(msg.getMessage("MembershipFormatter.remoteInfo", membership.getRemoteIdp()));
+			rep.append(msg.getMessage("MembershipFormatter.remoteInfo", escaped(membership.getRemoteIdp())));
 			if (membership.getTranslationProfile() != null)
 			{
 				rep.append(" ");
-				rep.append(msg.getMessage("MembershipFormatter.profileInfo", 
-						membership.getTranslationProfile()));
+				rep.append(msg.getMessage("MembershipFormatter.profileInfo",
+						escaped(membership.getTranslationProfile())));
 			}
 		}
 		return rep.toString();
+	}
+
+	private static String escaped(String value)
+	{
+		return value == null ? null : HtmlEscapers.htmlEscaper().escape(value);
 	}
 }

@@ -10,6 +10,9 @@ import static io.imunity.vaadin.endpoint.common.SessionStorage.SELECTED_AUTHN_ST
 import static io.imunity.vaadin.endpoint.common.consent_utils.LoginInProgressService.URL_PARAM_CONTEXT_KEY;
 import static java.util.Objects.nonNull;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+
 import org.jsoup.nodes.Document;
 
 import com.vaadin.flow.server.ServiceInitEvent;
@@ -53,8 +56,7 @@ public class NavigationAccessControlInitializer implements VaadinServiceInitList
 			String signInCtx = response.getVaadinRequest().getParameter(URL_PARAM_CONTEXT_KEY);
 			String jsValue = afterSuccessLoginRedirectProvider.get(signInCtx);
 			Document document = response.getDocument();
-			document.body().append("<script>window.sessionStorage.setItem("
-					+ "\"" + REDIRECT_URL_SESSION_STORAGE_KEY + "\", " + jsValue + ");</script>");
+			document.body().append(sessionStorageSetItemScript(REDIRECT_URL_SESSION_STORAGE_KEY, jsValue));
 		});
 	}
 
@@ -65,10 +67,15 @@ public class NavigationAccessControlInitializer implements VaadinServiceInitList
 			String preferredIdp = response.getVaadinRequest()
 					.getParameter(PreferredAuthenticationHelper.IDP_SELECT_PARAM);
 			Document document = response.getDocument();
-			document.body()
-					.append("<script>window.sessionStorage.setItem(" + "\"" + SELECTED_AUTHN_STORAGE_KEY + "\", \""
-							+ preferredIdp + "\");</script>");
+			document.body().append(sessionStorageSetItemScript(SELECTED_AUTHN_STORAGE_KEY,
+					JavaScriptStringLiteral.of(String.valueOf(preferredIdp))));
 		});
+	}
+
+	private static String sessionStorageSetItemScript(String key, String jsValue)
+	{
+		return "<script>window.sessionStorage.setItem(" + JavaScriptStringLiteral.of(key) + ", " + jsValue
+				+ ");</script>";
 	}
 
 	interface AfterSuccessLoginRedirectProvider
@@ -76,7 +83,7 @@ public class NavigationAccessControlInitializer implements VaadinServiceInitList
 		default String signInParam(String signInCtxValue)
 		{
 			return nonNull(signInCtxValue)
-				? "?" + URL_PARAM_CONTEXT_KEY + "=" + signInCtxValue
+				? "?" + URL_PARAM_CONTEXT_KEY + "=" + URLEncoder.encode(signInCtxValue, StandardCharsets.UTF_8)
 				: "";
 		}
 
@@ -94,7 +101,7 @@ public class NavigationAccessControlInitializer implements VaadinServiceInitList
 
 			return queryParam.isEmpty()
 				? JS_EXPRESSION
-				: JS_EXPRESSION + " + \"" + queryParam + "\"";
+				: JS_EXPRESSION + " + " + JavaScriptStringLiteral.of(queryParam);
 		}
 	}
 
@@ -112,7 +119,7 @@ public class NavigationAccessControlInitializer implements VaadinServiceInitList
 		{
 			String queryParam = signInParam(signInCtx);
 
-			return "\"" + redirectUrl + queryParam + "\"";
+			return JavaScriptStringLiteral.of(redirectUrl + queryParam);
 		}
 	}
 }

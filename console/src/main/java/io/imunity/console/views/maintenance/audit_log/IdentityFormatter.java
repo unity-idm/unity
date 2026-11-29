@@ -4,6 +4,8 @@
  */
 package io.imunity.console.views.maintenance.audit_log;
 
+import com.google.common.html.HtmlEscapers;
+
 import io.imunity.vaadin.endpoint.common.plugins.attributes.components.ConfirmationInfoFormatter;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -16,12 +18,18 @@ import pl.edu.icm.unity.engine.api.identity.IdentityTypeSupport;
 @Component
 public class IdentityFormatter
 {
+	private final MessageSource msg;
+	private final IdentityTypeSupport idTypeSupport;
+	private final ConfirmationInfoFormatter confirmationInfoFormatter;
+
 	@Autowired
-	private MessageSource msg;
-	@Autowired
-	private IdentityTypeSupport idTypeSupport;
-	@Autowired
-	private ConfirmationInfoFormatter confirmationInfoFormatter;
+	IdentityFormatter(MessageSource msg, IdentityTypeSupport idTypeSupport,
+			ConfirmationInfoFormatter confirmationInfoFormatter)
+	{
+		this.msg = msg;
+		this.idTypeSupport = idTypeSupport;
+		this.confirmationInfoFormatter = confirmationInfoFormatter;
+	}
 	
 	public String toString(Identity id)
 	{
@@ -47,7 +55,7 @@ public class IdentityFormatter
 	private String toStringSimple(String coreValue, IdentityParam id, boolean verifiable)
 	{
 		StringBuilder sb = new StringBuilder();
-		sb.append(msg.getMessage("IdentityFormatter.identityCore", id.getTypeId(), coreValue));
+		sb.append(msg.getMessage("IdentityFormatter.identityCore", escaped(id.getTypeId()), escaped(coreValue)));
 		if (verifiable)
 			sb.append(confirmationInfoFormatter.getConfirmationStatusString(id.getConfirmationInfo()));
 		sb.append(getRemoteInfoString(id));
@@ -60,13 +68,18 @@ public class IdentityFormatter
 		if (!id.isLocal())
 		{
 			rep.append(" ");
-			rep.append(msg.getMessage("IdentityFormatter.remoteInfo", id.getRemoteIdp()));
+			rep.append(msg.getMessage("IdentityFormatter.remoteInfo", escaped(id.getRemoteIdp())));
 			if (id.getTranslationProfile() != null)
 			{
 				rep.append(" ");
-				rep.append(msg.getMessage("IdentityFormatter.profileInfo", id.getTranslationProfile()));
+				rep.append(msg.getMessage("IdentityFormatter.profileInfo", escaped(id.getTranslationProfile())));
 			}
 		}
 		return rep.toString();
+	}
+
+	private static String escaped(String value)
+	{
+		return value == null ? null : HtmlEscapers.htmlEscaper().escape(value);
 	}
 }

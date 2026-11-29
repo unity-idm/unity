@@ -4,6 +4,7 @@
  */
 package io.imunity.console.views.directory_browser.attributes;
 
+import com.google.common.html.HtmlEscapers;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.Html;
 import com.vaadin.flow.component.Unit;
@@ -51,9 +52,11 @@ class AttributeDetailsComponent extends VerticalLayout
 		info.add(new Html(
 				"<div>" + msg.getMessage(a.isDirect() ? "Attribute.direct" : "Attribute.fromStatement") + "</div>"));
 		Optional.ofNullable(a.getRemoteIdp()).ifPresent(
-				remoteIdp -> info.add(new Html("<div>" + msg.getMessage("Attribute.remoteIdp", remoteIdp) + "</div>")));
+				remoteIdp -> info.add(new Html("<div>" + msg.getMessage("Attribute.remoteIdp",
+						HtmlEscapers.htmlEscaper().escape(remoteIdp)) + "</div>")));
 		Optional.ofNullable(a.getRemoteIdp()).ifPresent(translationProfile -> info.add(new Html(
-				"<div>" + msg.getMessage("Attribute.translationProfile", translationProfile) + "</div>")));
+				"<div>" + msg.getMessage("Attribute.translationProfile",
+						HtmlEscapers.htmlEscaper().escape(translationProfile)) + "</div>")));
 		Span infoDate = new Span(created + " " + updated);
 		VerticalLayout contents = new VerticalLayout();
 		contents.setPadding(false);
