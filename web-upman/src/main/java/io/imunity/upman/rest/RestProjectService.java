@@ -154,6 +154,9 @@ class RestProjectService
 	private I18nString convertToI18nString(Map<String, String> map)
 	{
 		I18nString i18nString = new I18nString();
+		if (map == null)
+			return i18nString;
+
 		i18nString.addAllValues(map);
 		ofNullable(map.get("")).ifPresent(i18nString::setDefaultValue);
 		return i18nString;

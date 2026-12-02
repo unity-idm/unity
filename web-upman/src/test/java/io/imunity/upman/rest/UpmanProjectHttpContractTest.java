@@ -3,6 +3,7 @@ package io.imunity.upman.rest;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.charset.StandardCharsets;
+import java.util.function.Consumer;
 import java.util.stream.Stream;
 
 import org.apache.hc.client5.http.classic.methods.HttpUriRequestBase;
@@ -52,6 +53,41 @@ class UpmanProjectHttpContractTest extends UpmanHttpContractTestBase
 		expected.put("projectId", id.get("id").asText());
 		expected.put("urlId", id.get("id").asText());
 		assertJson(exchange("GET", PROJECTS + "/" + id.get("id").asText()), 200, expected);
+	}
+
+	@ParameterizedTest(name = "{0}")
+	@MethodSource("missingDescriptions")
+	void shouldStoreAnEmptyDescriptionWhenOmittedOrNull(DescriptionCase input) throws Exception
+	{
+		ObjectNode create = (ObjectNode) m.readTree(fixture("project-create.json"));
+		ObjectNode expected = (ObjectNode) m.readTree(fixture("project.json"));
+		input.changeDescription().accept(create);
+		expected.putObject("description");
+
+		assertJson(exchange("POST", PROJECTS, create.toString(), ContentType.APPLICATION_JSON), 200,
+				"{\"id\":\"contract\"}");
+		assertJson(exchange("GET", PROJECT), 200, expected);
+
+		String updateWithDescription = fixture("project-update.json");
+		assertEmpty(exchange("PUT", PROJECT, updateWithDescription, ContentType.APPLICATION_JSON), 204);
+		assertJson(exchange("GET", PROJECT), 200, fixture("project-updated.json"));
+
+		ObjectNode update = (ObjectNode) m.readTree(updateWithDescription);
+		ObjectNode expectedUpdate = (ObjectNode) m.readTree(fixture("project-updated.json"));
+		input.changeDescription().accept(update);
+		expectedUpdate.putObject("description");
+
+		assertEmpty(exchange("PUT", PROJECT, update.toString(), ContentType.APPLICATION_JSON), 204);
+		assertJson(exchange("GET", PROJECT), 200, expectedUpdate);
+	}
+
+	private static Stream<DescriptionCase> missingDescriptions()
+	{
+		return Stream.of(
+				DescriptionCase.builder().name("omitted description")
+						.changeDescription(body -> body.remove("description")).build(),
+				DescriptionCase.builder().name("null description")
+						.changeDescription(body -> body.putNull("description")).build());
 	}
 
 	@Test
@@ -110,6 +146,43 @@ class UpmanProjectHttpContractTest extends UpmanHttpContractTestBase
 		try (var response = client.executeOpen(host, request, getClientContext(host)))
 		{
 			assertThat(response.getCode()).isEqualTo(406);
+		}
+	}
+
+	private record DescriptionCase(String name, Consumer<ObjectNode> changeDescription)
+	{
+		static Builder builder()
+		{
+			return new Builder();
+		}
+
+		@Override
+		public String toString()
+		{
+			return name;
+		}
+
+		private static class Builder
+		{
+			private String name;
+			private Consumer<ObjectNode> changeDescription;
+
+			Builder name(String name)
+			{
+				this.name = name;
+				return this;
+			}
+
+			Builder changeDescription(Consumer<ObjectNode> changeDescription)
+			{
+				this.changeDescription = changeDescription;
+				return this;
+			}
+
+			DescriptionCase build()
+			{
+				return new DescriptionCase(name, changeDescription);
+			}
 		}
 	}
 
