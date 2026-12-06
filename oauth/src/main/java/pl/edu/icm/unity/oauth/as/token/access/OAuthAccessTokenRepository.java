@@ -4,10 +4,13 @@
  */
 package pl.edu.icm.unity.oauth.as.token.access;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.Date;
 import java.util.List;
 import java.util.Optional;
 
+import org.apache.logging.log4j.Logger;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
@@ -18,11 +21,13 @@ import pl.edu.icm.unity.base.entity.EntityParam;
 import pl.edu.icm.unity.base.exceptions.EngineException;
 import pl.edu.icm.unity.base.identity.IllegalIdentityValueException;
 import pl.edu.icm.unity.base.token.Token;
+import pl.edu.icm.unity.base.utils.Log;
 import pl.edu.icm.unity.engine.api.exceptions.IllegalTypeException;
 import pl.edu.icm.unity.engine.api.token.SecuredTokensManagement;
 import pl.edu.icm.unity.engine.api.token.TokensManagement;
 import pl.edu.icm.unity.oauth.as.OAuthToken;
 import pl.edu.icm.unity.oauth.as.token.BearerJWTAccessToken;
+import pl.edu.icm.unity.store.api.TokenDAO.TokenNotFoundException;
 
 /**
  * Built on top of generic token storage handles access to persisted OAuth tokens.
@@ -30,6 +35,7 @@ import pl.edu.icm.unity.oauth.as.token.BearerJWTAccessToken;
 @Component
 public class OAuthAccessTokenRepository
 {
+	private static final Logger log = Log.getLogger(Log.U_SERVER_OAUTH, OAuthAccessTokenRepository.class);
 	public static final String INTERNAL_ACCESS_TOKEN = "oauth2Access";
 	private final TokensManagement tokensMan;
 	private final SecuredTokensManagement securedTokensManagement;
@@ -59,12 +65,28 @@ public class OAuthAccessTokenRepository
 	
 	public Token readAccessToken(String tokenValue)
 	{
-		return tokensMan.getTokenById(INTERNAL_ACCESS_TOKEN, extractTokenKey(tokenValue));
+		Optional<String> jwtId = tryGetJWTID(tokenValue);
+		if (jwtId.isEmpty())
+			return tokensMan.getTokenById(INTERNAL_ACCESS_TOKEN, tokenValue);
+		Token token = tokensMan.getTokenById(INTERNAL_ACCESS_TOKEN, jwtId.get());
+		assertStoredJWTMatchesPresented(token, tokenValue, jwtId.get());
+		return token;
 	}
-	
-	private String extractTokenKey(String tokenValue)
+
+	private void assertStoredJWTMatchesPresented(Token token, String presentedValue, String jwtId)
 	{
-		return tryGetJWTID(tokenValue).orElse(tokenValue);
+		String storedValue = OAuthToken.getInstanceFromJson(token.getContents()).getAccessToken();
+		if (!isSameTokenValue(presentedValue, storedValue))
+		{
+			log.warn("Presented JWT access token with jti {} does not match the issued token, rejecting it", jwtId);
+			throw new TokenNotFoundException("Access token not found");
+		}
+	}
+
+	private static boolean isSameTokenValue(String presented, String stored)
+	{
+		return stored != null && MessageDigest.isEqual(
+				presented.getBytes(StandardCharsets.UTF_8), stored.getBytes(StandardCharsets.UTF_8));
 	}
 	
 	private Optional<String> tryGetJWTID(String tokenValue)
